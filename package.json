@@ -6,7 +6,7 @@
   "scripts": {
     "build": "tsc",
     "generate:docs": "sls openapi generate",
-   "deploy": "npm run build && npm run generate:docs && sls deploy",
+    "deploy": "npm run build && npm run generate:docs && sls deploy",
     "deploy:prod": "npm run build && sls deploy --stage prod",
     "remove": "sls remove",
     "test": "jest",
@@ -16,12 +16,16 @@
   "author": "",
   "license": "ISC",
   "devDependencies": {
+    "@aws-sdk/util-dynamodb": "^3.931.0",
+    "@types/jest": "^30.0.0",
     "@types/lodash": "^4.17.20",
     "@types/node": "^24.10.1",
+    "jest": "^30.2.0",
     "serverless": "^3.40.0",
     "serverless-dotenv-plugin": "^6.0.0",
     "serverless-esbuild": "^1.55.1",
     "serverless-openapi-documentation": "^0.4.0",
+    "ts-jest": "^29.4.5",
     "ts-node": "^10.9.2",
     "typescript": "^5.9.3"
   },
@@ -29,7 +33,6 @@
     "@aws-sdk/client-dynamodb": "^3.929.0",
     "@aws-sdk/client-eventbridge": "^3.930.0",
     "@aws-sdk/client-sns": "^3.929.0",
-    "@aws-sdk/util-dynamodb": "^3.929.0",
     "@types/aws-lambda": "^8.10.157",
     "aws-lambda": "^1.0.7",
     "lodash": "^4.17.21"

@@ -1,20 +1,22 @@
 {
   "compilerOptions": {
-
+    "target": "es2020",
+    "module": "commonjs",
     "rootDir": "./src",
     "outDir": "./dist",
-
-    "module": "CommonJS",
-    "target": "ES2020",
-    
-    "lib": ["ES2020"],
-    "moduleResolution": "node", 
-  
-    "types": ["node", "lodash", "aws-lambda"], 
-    
-    "forceConsistentCasingInFileNames": true,
-
     "strict": true,
+    "esModuleInterop": true,
     "skipLibCheck": true,
-  }
+    "forceConsistentCasingInFileNames": true,
+    "resolveJsonModule": true,
+    // CRÍTICO: Incluir los tipos de Jest
+    "types": [
+      "node",
+      "jest" // <--- ESTO ARREGLA EL ERROR TS2304
+    ]
+  },
+  "include": [
+    "src/**/*",
+    "test/**/*" // Asegúrate de incluir el directorio de pruebas
+  ]
 }
