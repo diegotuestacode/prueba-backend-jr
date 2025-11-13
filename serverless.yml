@@ -1,0 +1,262 @@
+service: rimac-medical-appointment-backend
+
+frameworkVersion: '3'
+
+plugins:
+  - serverless-dotenv-plugin
+  - serverless-esbuild
+  - serverless-openapi-documentation
+
+provider:
+  name: aws
+  runtime: nodejs20.x
+  stage: dev
+  region: us-east-1
+  environment:
+    APPOINTMENT_TABLE: ${self:custom.appointmentTableName}
+    SNS_TOPIC_ARN: !Ref AppointmentSNSTopic
+    EVENT_BUS_NAME: !Ref AppointmentEventBus
+    CONFIRMATION_QUEUE_URL: !Ref ConfirmationSQSQueue
+  iam:
+    role:
+      statements:
+        - Effect: "Allow"
+          Action:
+            - dynamodb:PutItem
+            - dynamodb:GetItem
+            - dynamodb:Query
+            - dynamodb:UpdateItem
+          Resource: "arn:aws:dynamodb:${self:provider.region}:*:table/${self:custom.appointmentTableName}"
+
+        - Effect: "Allow"
+          Action:
+            - sns:Publish
+          Resource: !Ref AppointmentSNSTopic
+
+        - Effect: "Allow"
+          Action:
+            - events:PutEvents
+          Resource: "*"
+
+        - Effect: "Allow"
+          Action:
+            - sqs:ReceiveMessage
+            - sqs:DeleteMessage
+            - sqs:GetQueueAttributes
+          Resource: !GetAtt ConfirmationSQSQueue.Arn
+
+package:
+  individually: true
+  patterns:
+    - '!node_modules/aws-sdk/**'
+    - '!test/**'
+    - 'dist/**'
+
+custom:
+  appointmentTableName: AppointmentTable
+  eventBridgeBusName: AppointmentEventBus
+
+  esbuild:
+    bundle: true
+    minify: true
+    sourcemap: true
+    target: node20
+    platform: node
+    exclude:
+      - '@aws-sdk/*'
+
+  documentation:
+    api:
+      info:
+        version: '1.0.0'
+        title: 'RIMAC Appointment Service API'
+        description: 'Servicio Serverless para la gestión asíncrona de agendamiento médico.'
+        termsOfService: 'https://rimac.com/terms'
+        contact:
+          name: 'Equipo de Desarrollo'
+          email: 'dev@rimac.com'
+    models:
+      - name: AppointmentPayload
+        description: Esquema de solicitud para crear un agendamiento
+        contentType: application/json
+        schema:
+          type: object
+          properties:
+            insuredId:
+              type: string
+              description: ID del asegurado
+            scheduleId:
+              type: number
+              description: ID único del agendamiento
+            countryISO:
+              type: string
+              enum: [PE, CL, CO]
+              description: País donde se realiza el agendamiento
+            date:
+              type: string
+              format: date-time
+              description: Fecha y hora de la cita
+          required:
+            - insuredId
+            - scheduleId
+            - countryISO
+            - date
+
+  openapi:
+    basePath: /dev
+    exportType: json
+    file: openapi.json
+    folder: .serverless
+
+resources:
+  Resources:
+    AppointmentTable:
+      Type: AWS::DynamoDB::Table
+      Properties:
+        TableName: ${self:custom.appointmentTableName}
+        AttributeDefinitions:
+          - AttributeName: insuredId
+            AttributeType: S
+          - AttributeName: scheduleId
+            AttributeType: N
+        KeySchema:
+          - AttributeName: insuredId
+            KeyType: HASH
+          - AttributeName: scheduleId
+            KeyType: RANGE
+        BillingMode: PAY_PER_REQUEST
+
+    AppointmentSNSTopic:
+      Type: AWS::SNS::Topic
+      Properties:
+        TopicName: appointment-topic
+
+    # SQS por país
+    SQSPE:
+      Type: AWS::SQS::Queue
+      Properties:
+        QueueName: SQS_PE
+
+    SQSCL:
+      Type: AWS::SQS::Queue
+      Properties:
+        QueueName: SQS_CL
+
+    # Permisos SNS -> SQS
+    SQSPEPolicy:
+      Type: AWS::SQS::QueuePolicy
+      Properties:
+        Queues:
+          - !Ref SQSPE
+        PolicyDocument:
+          Version: "2012-10-17"
+          Statement:
+            - Effect: "Allow"
+              Principal:
+                Service: sns.amazonaws.com
+              Action: "sqs:SendMessage"
+              Resource: !GetAtt SQSPE.Arn
+              Condition:
+                ArnEquals:
+                  "aws:SourceArn": !Ref AppointmentSNSTopic
+
+    SQSCLPolicy:
+      Type: AWS::SQS::QueuePolicy
+      Properties:
+        Queues:
+          - !Ref SQSCL
+        PolicyDocument:
+          Version: "2012-10-17"
+          Statement:
+            - Effect: "Allow"
+              Principal:
+                Service: sns.amazonaws.com
+              Action: "sqs:SendMessage"
+              Resource: !GetAtt SQSCL.Arn
+              Condition:
+                ArnEquals:
+                  "aws:SourceArn": !Ref AppointmentSNSTopic
+
+    # Suscripciones con filtro por país
+    SNSSubscriptionPE:
+      Type: AWS::SNS::Subscription
+      Properties:
+        Endpoint: !GetAtt SQSPE.Arn
+        Protocol: sqs
+        TopicArn: !Ref AppointmentSNSTopic
+        FilterPolicy:
+          countryISO:
+            - "PE"
+        RawMessageDelivery: "true"
+
+    SNSSubscriptionCL:
+      Type: AWS::SNS::Subscription
+      Properties:
+        Endpoint: !GetAtt SQSCL.Arn
+        Protocol: sqs
+        TopicArn: !Ref AppointmentSNSTopic
+        FilterPolicy:
+          countryISO:
+            - "CL"
+        RawMessageDelivery: "true"
+
+    AppointmentEventBus:
+      Type: AWS::Events::EventBus
+      Properties:
+        Name: ${self:custom.eventBridgeBusName}
+
+    ConfirmationSQSQueue:
+      Type: AWS::SQS::Queue
+      Properties:
+        QueueName: ConfirmationQueue
+        VisibilityTimeout: 60
+
+    ConfirmationEventRule:
+      Type: AWS::Events::Rule
+      Properties:
+        EventBusName: !Ref AppointmentEventBus
+        EventPattern:
+          source:
+            - 'appointment.service'
+          detail-type:
+            - 'APPOINTMENT_COMPLETED'
+        Targets:
+          - Arn: !GetAtt ConfirmationSQSQueue.Arn
+            Id: SQSConfirmationTarget
+
+functions:
+  appointment:
+    handler: src/api/appointment-handler.handler
+    environment:
+      SNS_TOPIC_ARN: !Ref AppointmentSNSTopic
+    events:
+      - http:
+          path: appointments
+          method: post
+    documentation:
+      summary: "Registrar nuevo agendamiento"
+      description: "Crea una cita y publica evento SNS"
+      requestModels:
+        "application/json": "AppointmentPayload"
+      methodResponses:
+        - statusCode: 201
+          responseBody:
+            description: "Agendamiento creado correctamente"
+      - http:
+          path: appointments/{insuredId}
+          method: get
+
+      - sqs:
+          arn: !GetAtt ConfirmationSQSQueue.Arn
+
+  appointment_pe:
+    handler: src/api/appointment-handler-pe.handler
+    events:
+      - sqs:
+          arn: !GetAtt SQSPE.Arn
+
+  appointment_cl:
+    handler: src/api/appointment-handler-cl.handler
+    events:
+      - sqs:
+          arn: !GetAtt SQSCL.Arn

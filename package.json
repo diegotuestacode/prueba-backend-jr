@@ -1,0 +1,33 @@
+{
+  "name": "prueba-rimac-gem",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "build": "tsc",
+    "deploy": "npm run build && sls deploy",
+    "deploy:prod": "npm run build && sls deploy --stage prod",
+    "remove": "sls remove",
+    "test": "jest",
+    "test:watch": "jest --watch"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "devDependencies": {
+    "@types/node": "^24.10.1",
+    "serverless-dotenv-plugin": "^6.0.0",
+    "serverless-esbuild": "^1.55.1",
+    "serverless-openapi-documentation": "^0.4.0",
+    "ts-node": "^10.9.2",
+    "typescript": "^5.9.3"
+  },
+  "dependencies": {
+    "@aws-sdk/client-dynamodb": "^3.929.0",
+    "@aws-sdk/client-sns": "^3.929.0",
+    "@aws-sdk/util-dynamodb": "^3.929.0",
+    "@types/aws-lambda": "^8.10.157",
+    "aws-lambda": "^1.0.7",
+    "serverless": "^3.40.0"
+  }
+}
