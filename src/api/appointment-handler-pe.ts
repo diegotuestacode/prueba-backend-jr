@@ -6,7 +6,7 @@ import { RDSMySQLRepository } from '../infrastructure/aws/RDSMySQLRepository';
 import { EventBridgeService } from '../infrastructure/aws/EventBridgeService';
 import { IEventBridgeService } from '../infrastructure/aws/IEventBridgeService';
 
-// Inicialización de servicios (se asume que PE ya existe)
+// Inicialización de servicios
 const rdsRepo = new RDSMySQLRepository("PE"); 
 const eventBridgeService: IEventBridgeService = new EventBridgeService();
 
@@ -15,7 +15,7 @@ export const handler: SQSHandler = async (event) => {
     try {
         for (const record of event.Records) {
               console.log(`record: ${(record?.body)}, typeof: ${typeof record?.body}`);
-           // 1. Parsear el BODY del Record SQS: Esto es el JSON de la Notificación de SNS
+
            if (!record.body) {
             console.error(`record: ${JSON.stringify(record)}`);
             continue;
@@ -25,15 +25,11 @@ export const handler: SQSHandler = async (event) => {
 
             console.log("Payload de Perú recibido y parseado:", appointmentData);
 
-            // --- Lógica de Negocio ---
-            
-            // 3. Almacenar en MySQL para PE (Paso 4)
-            // Se asume que saveAppointment maneja la conexión a RDS.
             await rdsRepo.saveAppointment(appointmentData); 
 
-            // 4. Enviar Conformidad a EventBridge (Paso 5)
+      
             const eventDetail = {
-                insuredId: appointmentData.insuredId, // Incluir el ID para que el Lambda principal sepa qué actualizar
+                insuredId: appointmentData.insuredId,
                 scheduleId: appointmentData.scheduleId,
                 status: 'completed'
             };
@@ -47,7 +43,6 @@ export const handler: SQSHandler = async (event) => {
         }
     } catch (error) {
         console.error("Error en appointment_pe handler:", error);
-        // En un caso real, podrías lanzar el error para que SQS lo reintente (retry)
         throw error; 
     }
 };

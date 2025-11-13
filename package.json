@@ -5,7 +5,8 @@
   "main": "index.js",
   "scripts": {
     "build": "tsc",
-    "deploy": "npm run build && sls deploy",
+    "generate:docs": "sls openapi generate",
+   "deploy": "npm run build && npm run generate:docs && sls deploy",
     "deploy:prod": "npm run build && sls deploy --stage prod",
     "remove": "sls remove",
     "test": "jest",
@@ -15,7 +16,9 @@
   "author": "",
   "license": "ISC",
   "devDependencies": {
+    "@types/lodash": "^4.17.20",
     "@types/node": "^24.10.1",
+    "serverless": "^3.40.0",
     "serverless-dotenv-plugin": "^6.0.0",
     "serverless-esbuild": "^1.55.1",
     "serverless-openapi-documentation": "^0.4.0",
@@ -29,6 +32,6 @@
     "@aws-sdk/util-dynamodb": "^3.929.0",
     "@types/aws-lambda": "^8.10.157",
     "aws-lambda": "^1.0.7",
-    "serverless": "^3.40.0"
+    "lodash": "^4.17.21"
   }
 }

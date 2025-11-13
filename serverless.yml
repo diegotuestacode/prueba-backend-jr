@@ -51,6 +51,7 @@ package:
     - '!node_modules/aws-sdk/**'
     - '!test/**'
     - 'dist/**'
+    - 'openapi.yml' 
 
 custom:
   appointmentTableName: AppointmentTable
@@ -66,15 +67,14 @@ custom:
       - '@aws-sdk/*'
 
   documentation:
-    api:
-      info:
-        version: '1.0.0'
-        title: 'RIMAC Appointment Service API'
-        description: 'Servicio Serverless para la gestión asíncrona de agendamiento médico.'
-        termsOfService: 'https://rimac.com/terms'
-        contact:
-          name: 'Equipo de Desarrollo'
-          email: 'dev@rimac.com'
+   
+    version: '1.0.0'
+    title: 'RIMAC Appointment Service API'
+    description: 'Servicio Serverless para la gestión asíncrona de agendamiento médico.'
+    termsOfService: 'https://rimac.com/terms'
+    contact:
+      name: 'Equipo de Desarrollo'
+      email: 'dev@rimac.com'
     models:
       - name: AppointmentPayload
         description: Esquema de solicitud para crear un agendamiento
@@ -104,9 +104,9 @@ custom:
 
   openapi:
     basePath: /dev
-    exportType: json
-    file: openapi.json
-    folder: .serverless
+    exportType: yml
+    file: openapi.yml
+    folder: .
 
 resources:
   Resources:
@@ -233,19 +233,43 @@ functions:
       - http:
           path: appointments
           method: post
-    documentation:
-      summary: "Registrar nuevo agendamiento"
-      description: "Crea una cita y publica evento SNS"
-      requestModels:
-        "application/json": "AppointmentPayload"
-      methodResponses:
-        - statusCode: 201
-          responseBody:
-            description: "Agendamiento creado correctamente"
+          documentation:
+            summary: "Registrar nuevo agendamiento"
+            description: "Crea una cita y publica evento SNS"
+            responses:
+              '200':
+                description: "Agendamiento creado exitosamente"
+          
+          
       - http:
           path: appointments/{insuredId}
           method: get
-
+          documentation: 
+            summary: "Consultar agendamiento por ID de asegurado"
+            pathParams:
+              - name: insuredId
+                description: ID único del asegurado (clave HASH de DDB)
+                schema:
+                  type: string
+                responses:
+                  '200':
+                    description: "agendamiento recuperado exitosamente"
+                    content:
+                      application/json:
+                        schema:
+                          type: object
+                          properties:
+                            insuredId:
+                              type: string
+                            scheduleId:
+                              type: number
+                            countryISO:
+                              type: string
+                            date:
+                              type: string
+                              format: date-time
+                    '404':
+                      description: "Agendamiento no encontrado"
       - sqs:
           arn: !GetAtt ConfirmationSQSQueue.Arn
 
@@ -260,3 +284,11 @@ functions:
     events:
       - sqs:
           arn: !GetAtt SQSCL.Arn
+          
+  swagger:
+    handler: src/api/swagger-handler.handler
+    events:
+      - http:
+          path: swagger
+          method: get
+          cors: true

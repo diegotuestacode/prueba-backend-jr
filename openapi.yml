@@ -1,0 +1,45 @@
+openapi: 3.0.0
+components:
+  schemas:
+    AppointmentPayload:
+      type: object
+      properties:
+        insuredId:
+          type: string
+          description: ID del asegurado
+        scheduleId:
+          type: number
+          description: ID único del agendamiento
+        countryISO:
+          type: string
+          enum:
+            - PE
+            - CL
+            - CO
+          description: País donde se realiza el agendamiento
+        date:
+          type: string
+          format: date-time
+          description: Fecha y hora de la cita
+      required:
+        - insuredId
+        - scheduleId
+        - countryISO
+        - date
+  securitySchemes: {}
+info:
+  title: RIMAC Appointment Service API
+  description: Servicio Serverless para la gestión asíncrona de agendamiento médico.
+  version: 1.0.0
+paths:
+  /appointments:
+    post:
+      operationId: appointment
+      summary: Registrar nuevo agendamiento
+      description: Crea una cita y publica evento SNS
+      responses: {}
+  '/appointments/{insuredId}':
+    get:
+      operationId: appointment
+      summary: Consultar agendamiento por ID de asegurado
+      responses: {}
