@@ -289,6 +289,6 @@ functions:
     handler: src/api/swagger-handler.handler
     events:
       - http:
-          path: swagger
+          path: doc
           method: get
           cors: true

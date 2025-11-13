@@ -11,12 +11,7 @@
     "resolveJsonModule": true,
     // CRÍTICO: Incluir los tipos de Jest
     "types": [
-      "node",
-      "jest" // <--- ESTO ARREGLA EL ERROR TS2304
+      "node"
     ]
   },
-  "include": [
-    "src/**/*",
-    "test/**/*" // Asegúrate de incluir el directorio de pruebas
-  ]
 }
